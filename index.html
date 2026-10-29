@@ -63,6 +63,7 @@ details p{font-size:15px;margin-top:4px}
 .status{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .status button{min-height:48px;border:2px solid var(--line);border-radius:10px;background:var(--surface);font-weight:700;font-size:15px}
 .status button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.status.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .progress{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 18px}
 .progress i{height:8px;border-radius:4px;background:var(--line)}
 .progress i.on{background:var(--accent)}
@@ -172,6 +173,7 @@ function jobCard(j){
     <button class="save" data-save="${j.id}" aria-pressed="${sv}">${sv?"Saved":"Save"}</button></div>
    <div class="policy"><b>✓ ${esc(pol.label)}</b><span>${esc(j.why||pol.why)}</span></div>
    <div class="badges">${j.bus?'<span class="badge bus">Near a bus line</span>':'<span class="badge">No bus nearby</span>'}<span class="badge">${esc(j.type)}</span></div>
+   <div class="status two" role="group" aria-label="Mark ${esc(j.title)}">${[["applied","Applied"],["interview","Interviewing"]].map(([k,l])=>`<button data-mark="${j.id}:${k}" aria-pressed="${S.saved[j.id]===k}">${l}</button>`).join("")}</div>
    <details><summary>More about this job</summary><p>${esc(j.desc)}</p><p class="note">How to apply: apply in person or on the employer's website.</p></details>
   </article>`;
 }
@@ -213,7 +215,7 @@ function renderSaved(){
     <div class="grow"><div class="title">${esc(j.title)}</div><div class="meta">${esc(j.co)} · ${esc(j.city)}, MI · ${miles(home,j.ll).toFixed(1)} mi</div></div>
     <button class="x" data-unsave="${j.id}" aria-label="Remove ${esc(j.title)} from saved">✕</button></div>
     <div class="policy"><b>✓ ${esc(POLICY[j.p].label)}</b></div>
-    <div class="status" role="group" aria-label="Application status">${[["not","Not applied"],["applied","Applied"],["interview","Interview"]].map(([k,l])=>`<button data-status="${j.id}:${k}" aria-pressed="${st===k}">${l}</button>`).join("")}</div>
+    <div class="status" role="group" aria-label="Application status">${[["not","Not applied"],["applied","Applied"],["interview","Interviewing"]].map(([k,l])=>`<button data-status="${j.id}:${k}" aria-pressed="${st===k}">${l}</button>`).join("")}</div>
    </article>`}).join("")}</div>`
   :`<div class="empty"><p>No saved jobs yet. Tap <b>Save</b> on any job to keep it here.</p><button class="primary" data-tab="search">Find jobs</button></div>`);
 }
@@ -315,6 +317,8 @@ document.addEventListener("click",e=>{
   if(d.policy){S.policy=d.policy;document.querySelectorAll("[data-policy]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.policy===S.policy));renderResults();return}
   if(d.save){const id=d.save;S.saved[id]=S.saved[id]?undefined:"not";if(!S.saved[id])delete S.saved[id];saveState();t.setAttribute("aria-pressed",!!S.saved[id]);t.textContent=S.saved[id]?"Saved":"Save";const n=Object.keys(S.saved).length;document.getElementById("savedLabel").textContent=n?`Saved (${n})`:"Saved";return}
   if(d.unsave){delete S.saved[d.unsave];saveState();render();return}
+  if(d.mark){const [id,st]=d.mark.split(":");S.saved[id]=S.saved[id]===st?"not":st;saveState();
+    if(S.tab==="search"){renderResults();const n=Object.keys(S.saved).length;document.getElementById("savedLabel").textContent=n?`Saved (${n})`:"Saved"}else render();return}
   if(d.status){const [id,st]=d.status.split(":");S.saved[id]=st;saveState();render();return}
   const r=S.resume;
   if(d.clear){S.resume={name:"",phone:"",email:"",city:"",jobs:[newJob()],skills:[],certs:[],example:false};saveState();S.step=1;render();return}
