@@ -1,0 +1,349 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>ConnectU</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+/* Layout: matches the lo-fi wireframe: grayscale, system font, one phone-width column, big plain controls, fixed bottom tabs. Single light look by design. */
+:root{
+  --bg:#ffffff; --surface:#ffffff; --sunk:#eeeeee; --ink:#222222; --muted:#555555; --line:#bbbbbb;
+  --accent:#333333; --accent-ink:#ffffff; --accent-soft:#f2f2f2;
+  --bus:#222222; --bus-ink:#ffffff; --good:#2b5f2b; --warn:#7a3e00;
+  --display:system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --body:system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --r:10px;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.45}
+.app{border-left:1px solid #cfcfcf;border-right:1px solid #cfcfcf;min-height:100vh}
+.app{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 120px}
+header.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-block:18px 10px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.brand{font-family:var(--display);font-weight:700;font-size:22px;color:var(--ink)}
+.sub{font-size:14px;color:var(--muted)}
+h1{font-family:var(--display);font-weight:800;font-size:30px;line-height:1.1;margin:0 0 6px;text-wrap:balance}
+h2{font-family:var(--display);font-weight:600;font-size:21px;margin:0 0 8px}
+p{margin:0}
+.lede{color:var(--muted);margin-bottom:18px}
+.sample{font-size:13px;background:var(--sunk);color:var(--muted);border-radius:8px;padding:6px 10px;margin-bottom:16px}
+.stack{display:flex;flex-direction:column;gap:16px}
+.field{display:flex;flex-direction:column;gap:6px}
+label,.lbl{font-weight:700;font-size:16px}
+.hint{font-size:14px;color:var(--muted)}
+input[type=text],input[type=tel],input[type=email],select{font:inherit;font-size:18px;height:54px;padding:0 14px;border:2px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);width:100%}
+input:focus-visible,button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button{font:inherit;cursor:pointer;color:var(--ink)}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.seg button,.chip{min-height:48px;border:2px solid var(--line);border-radius:10px;background:var(--surface);font-weight:700}
+.seg button[aria-pressed=true],.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:0 14px;border-radius:999px;font-weight:600;font-size:15px}
+.toggle{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 14px;border:2px solid var(--line);border-radius:10px;background:var(--surface);font-weight:700}
+.toggle input{width:26px;height:26px;accent-color:var(--accent)}
+.quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.quick button{min-height:56px;border:2px solid var(--line);border-radius:10px;background:var(--sunk);font-weight:700}
+.primary{min-height:56px;border:none;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:18px;padding:0 18px}
+.ghost{min-height:52px;border:2px solid var(--line);border-radius:10px;background:var(--surface);font-weight:700;padding:0 16px}
+.count{font-weight:700;margin:22px 0 10px}
+.list{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:12px;align-items:flex-start}
+.logo{width:50px;height:50px;border-radius:10px;background:var(--sunk);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:800;color:#444444;background:#e2e2e2;flex-shrink:0}
+.grow{flex:1;min-width:0}
+.title{font-weight:700;font-size:19px;line-height:1.2}
+.meta{font-size:15px;color:var(--muted)}
+.save{min-width:76px;min-height:48px;border:2px solid var(--accent);border-radius:10px;background:var(--surface);color:var(--accent);font-weight:700}
+.save[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+.policy{background:var(--accent-soft);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}
+.policy b{font-size:14px;align-self:flex-start;border:1px solid #333333;border-radius:999px;padding:2px 10px}
+.policy span{font-size:14px}
+.badges{display:flex;flex-wrap:wrap;gap:8px;font-size:14px;font-weight:700}
+.badge{padding:3px 10px;border-radius:999px;background:var(--sunk)}
+.badge.bus{background:var(--bus);color:var(--bus-ink)}
+details summary{cursor:pointer;font-weight:700;color:var(--ink);text-decoration:underline;min-height:36px;display:flex;align-items:center}
+details p{font-size:15px;margin-top:4px}
+.empty{background:var(--surface);border:2px dashed var(--line);border-radius:var(--r);padding:18px;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.status{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.status button{min-height:48px;border:2px solid var(--line);border-radius:10px;background:var(--surface);font-weight:700;font-size:15px}
+.status button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.progress{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 18px}
+.progress i{height:8px;border-radius:4px;background:var(--line)}
+.progress i.on{background:var(--accent)}
+.navrow{display:flex;gap:10px;margin-top:22px}
+.navrow>*{flex:1}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:12px}
+.check{display:flex;gap:12px;align-items:flex-start;min-height:44px;font-size:16px}
+.check input{width:24px;height:24px;margin-top:1px;flex-shrink:0;accent-color:var(--accent)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.x{min-width:48px;min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)}
+.paper{background:#ffffff;color:#16232a;border:1px solid var(--line);border-radius:6px;padding:22px;font-size:14px;display:flex;flex-direction:column;gap:12px}
+.paper .nm{font-family:var(--display);font-size:22px;font-weight:800}
+.paper .sec{font-size:12px;font-weight:700;letter-spacing:1.2px;border-bottom:1px solid #c9d4d1;padding-bottom:3px}
+.paper ul{margin:4px 0 0;padding-left:18px}
+.note{font-size:14px;color:var(--muted)}
+.msg{font-weight:700;color:var(--good)}
+.msg.err{color:var(--warn)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:2px solid var(--line);padding:8px max(12px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));z-index:5}
+nav.tabs .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+nav.tabs button{min-height:64px;border:2px solid var(--line);border-radius:12px;background:var(--surface);font-weight:700;font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+nav.tabs button[aria-current=page]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+nav.tabs svg{width:24px;height:24px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+
+<div class="app">
+  <header class="top"><span class="brand">ConnectU</span><span class="sub">Fair-chance jobs</span></header>
+  <main id="view" aria-live="polite"></main>
+</div>
+<nav class="tabs" aria-label="Main">
+  <div class="in">
+    <button data-tab="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>Search</button>
+    <button data-tab="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span id="savedLabel">Saved</span></button>
+    <button data-tab="resume"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/></svg>My resume</button>
+  </div>
+</nav>
+
+<script>
+(function(){
+const ZIPS={"48103":[42.279,-83.788],"48104":[42.267,-83.727],"48105":[42.304,-83.704],"48108":[42.230,-83.731],"48197":[42.218,-83.623],"48198":[42.255,-83.588],"48176":[42.167,-83.781],"48118":[42.318,-84.020],"48160":[42.085,-83.682],"48111":[42.205,-83.486]};
+const POLICY={
+  btb:{label:"Ban-the-Box",why:"Asks about records only after a job offer."},
+  nocheck:{label:"No background check",why:"The job listing says there is no background check."},
+  sc:{label:"Second Chance employer",why:"Known to hire people with records."}
+};
+const JOBS=[
+ {id:1,title:"Line Cook",co:"Maple Street Grill",city:"Ann Arbor",ll:[42.2797,-83.7480],pay:"$16–18/hr",type:"Full time",p:"btb",bus:true,kw:"food cook kitchen restaurant",desc:"Cook breakfast and lunch orders on a busy line. Training provided."},
+ {id:2,title:"Prep Cook",co:"Huron Valley Diner",city:"Ann Arbor",ll:[42.2560,-83.7100],pay:"$15/hr",type:"Full time",p:"nocheck",bus:true,kw:"food cook kitchen prep restaurant",desc:"Chop, measure and prepare ingredients before each shift."},
+ {id:3,title:"Kitchen Assistant",co:"St. Clare Medical Center",city:"Ypsilanti",ll:[42.2410,-83.6300],pay:"$17/hr",type:"Full time",p:"sc",bus:true,kw:"food kitchen hospital dietary",desc:"Help prepare and deliver patient meals. Benefits after 90 days."},
+ {id:4,title:"Cook",co:"Washtenaw Federal Center",city:"Ann Arbor",ll:[42.2900,-83.7200],pay:"$19–21/hr",type:"Full time",p:"btb",why:"Federal job: the Fair Chance Act applies.",bus:true,kw:"food cook kitchen cafeteria federal",desc:"Cook for the building cafeteria, Monday to Friday."},
+ {id:5,title:"Warehouse Associate",co:"Riverbend Distribution",city:"Ypsilanti",ll:[42.2050,-83.6050],pay:"$18/hr",type:"Full time",p:"sc",bus:true,kw:"warehouse loading stock packing",desc:"Pick, pack and load orders. Must lift up to 50 lbs."},
+ {id:6,title:"Forklift Operator",co:"Lakeshore Supply Co.",city:"Belleville",ll:[42.2048,-83.4852],pay:"$20/hr",type:"Full time",p:"nocheck",bus:false,kw:"warehouse forklift driver",desc:"Move pallets in a large warehouse. Forklift certificate preferred; will train."},
+ {id:7,title:"Custodian",co:"Cedar Ridge Apartments",city:"Ann Arbor",ll:[42.2420,-83.7000],pay:"$16/hr",type:"Part time",p:"nocheck",bus:true,kw:"cleaning custodian janitor porter",desc:"Clean hallways, laundry rooms and outdoor areas."},
+ {id:8,title:"Housekeeper",co:"Parkview Inn",city:"Ypsilanti",ll:[42.2380,-83.5900],pay:"$15.50/hr",type:"Full time",p:"sc",bus:true,kw:"cleaning housekeeping hotel laundry",desc:"Clean guest rooms and restock supplies."},
+ {id:9,title:"Maintenance Technician",co:"Oakfield Property Group",city:"Saline",ll:[42.1670,-83.7810],pay:"$21/hr",type:"Full time",p:"btb",bus:false,kw:"maintenance repair construction handyman",desc:"Fix plumbing, electrical and drywall issues in rental units."},
+ {id:10,title:"Landscaping Crew Member",co:"Green Acres Landscaping",city:"Milan",ll:[42.0853,-83.6824],pay:"$17/hr",type:"Seasonal",p:"nocheck",bus:false,kw:"landscaping grounds outdoor construction",desc:"Mow, trim and plant at business properties."},
+ {id:11,title:"Construction Laborer",co:"Northgate Builders",city:"Chelsea",ll:[42.3181,-84.0205],pay:"$22/hr",type:"Full time",p:"sc",bus:false,kw:"construction laborer building",desc:"Help build homes: carrying materials, site cleanup, basic framing."},
+ {id:12,title:"Dishwasher",co:"The Corner Bistro",city:"Ypsilanti",ll:[42.2430,-83.6130],pay:"$15/hr",type:"Part time",p:"nocheck",bus:true,kw:"food dishwasher kitchen restaurant cleaning",desc:"Wash dishes and keep the kitchen clean during dinner service."},
+ {id:13,title:"Laundry Attendant",co:"Fresh Fold Laundry Services",city:"Ann Arbor",ll:[42.2600,-83.7600],pay:"$15/hr",type:"Part time",p:"sc",bus:true,kw:"laundry cleaning",desc:"Wash, dry and fold orders for local businesses."},
+ {id:14,title:"Apprentice Electrician",co:"Bright Line Electric",city:"Ypsilanti",ll:[42.2250,-83.6500],pay:"$16/hr",type:"Internship",p:"btb",bus:true,kw:"electrician construction apprentice internship repair",desc:"Paid apprenticeship. Learn the trade alongside a licensed electrician."}
+];
+const QUICK=[["Food service","food"],["Warehouse","warehouse"],["Cleaning","cleaning"],["Construction & repair","construction"]];
+// Fixed duty lists (no AI): picked from, never generated.
+const DUTIES={
+ "Porter":["Cleaned and sanitized common areas and bathrooms daily","Handled and disposed of waste safely","Used cleaning chemicals following safety rules","Restocked supplies and kept supply logs","Finished assigned tasks on a strict schedule"],
+ "Kitchen / Food service":["Prepared meals for 500+ people daily","Followed food safety and sanitation rules","Operated commercial kitchen equipment","Measured ingredients and followed recipes","Kept work stations clean during service","Worked as a team during high-volume meals"],
+ "Maintenance":["Made basic plumbing, electrical and carpentry repairs","Painted and patched walls","Used hand and power tools safely","Completed work orders on time","Kept tools and equipment organized"],
+ "Laundry":["Operated industrial washers and dryers","Sorted, folded and handed out laundry for a large population","Tracked linens and uniforms","Followed chemical safety rules"],
+ "Groundskeeping":["Mowed, trimmed and maintained grounds","Operated landscaping equipment safely","Cleared snow and kept walkways safe","Planted and cared for gardens"],
+ "Tutor / Teacher's aide":["Helped students study for the GED","Explained lessons one-on-one and in small groups","Tracked student progress","Helped the instructor run the classroom"],
+ "Warehouse / Stock":["Loaded and unloaded deliveries","Counted and tracked inventory","Kept storage areas organized","Lifted up to 50 lbs safely"],
+ "Other":[]
+};
+const SKILLS=["Cooking","Food safety","Cleaning & sanitation","Repairs","Using tools safely","Teamwork","Reliable and on time","Following instructions","Customer service","Heavy lifting","Inventory","Training others"];
+const CERT_SUGGEST=["GED","ServSafe Food Handler","OSHA 10","Forklift certificate","Vocational program"];
+
+const EXAMPLE_RESUME={name:"Jordan Taylor",phone:"(734) 555-0142",email:"",city:"Ypsilanti, MI",
+  jobs:[{kind:"inside",area:"Kitchen / Food service",title:"Kitchen Worker",show:"state",facility:"",employer:"",from:"2021",to:"2025",duties:["Prepared meals for 500+ people daily","Followed food safety and sanitation rules","Worked as a team during high-volume meals"],own:""}],
+  skills:["Cooking","Food safety","Teamwork","Reliable and on time"],
+  certs:[{name:"GED",year:"2023"},{name:"ServSafe Food Handler",year:"2025"}],example:true};
+
+function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+const S={tab:"search",q:"",zip:"48197",radius:10,bus:false,policy:"all",step:1,pdfMsg:"",
+  saved:load("cu_saved",{}),resume:load("cu_resume",JSON.parse(JSON.stringify(EXAMPLE_RESUME)))};
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const view=document.getElementById("view");
+function miles(a,b){const R=3958.8,r=x=>x*Math.PI/180;const dLat=r(b[0]-a[0]),dLon=r(b[1]-a[1]);const h=Math.sin(dLat/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+const initials=s=>s.replace(/^(The|St\.)\s+/,"").split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase();
+function saveState(){store("cu_saved",S.saved);store("cu_resume",S.resume)}
+
+/* ---------- Search ---------- */
+function searchResults(){
+  const home=ZIPS[S.zip.trim()];
+  if(!home)return {err:true};
+  const q=S.q.trim().toLowerCase();
+  const out=JOBS.map(j=>({...j,d:miles(home,j.ll)})).filter(j=>
+    j.d<=S.radius && (!S.bus||j.bus) && (S.policy==="all"||j.p===S.policy) &&
+    (!q || (j.title+" "+j.co+" "+j.kw).toLowerCase().split(/\s+/).some(w=>q.split(/\s+/).some(t=>t.length>1&&w.startsWith(t)))));
+  out.sort((a,b)=>a.d-b.d);return {jobs:out};
+}
+function jobCard(j){
+  const pol=POLICY[j.p],sv=!!S.saved[j.id];
+  return `<article class="card">
+   <div class="row"><div class="logo" aria-hidden="true">${esc(initials(j.co))}</div>
+    <div class="grow"><div class="title">${esc(j.title)}</div><div class="meta">${esc(j.co)}</div><div class="meta">${esc(j.city)}, MI · ${j.d!=null?j.d.toFixed(1)+" mi · ":""}${esc(j.pay)}</div></div>
+    <button class="save" data-save="${j.id}" aria-pressed="${sv}">${sv?"Saved":"Save"}</button></div>
+   <div class="policy"><b>✓ ${esc(pol.label)}</b><span>${esc(j.why||pol.why)}</span></div>
+   <div class="badges">${j.bus?'<span class="badge bus">Near a bus line</span>':'<span class="badge">No bus nearby</span>'}<span class="badge">${esc(j.type)}</span></div>
+   <details><summary>More about this job</summary><p>${esc(j.desc)}</p><p class="note">How to apply: apply in person or on the employer's website.</p></details>
+  </article>`;
+}
+function renderResults(){
+  const box=document.getElementById("results");if(!box)return;
+  const r=searchResults();
+  if(r.err){box.innerHTML=`<p class="count">We don't have that ZIP code yet.</p><p class="note">This test version covers Washtenaw County. Try 48197, 48104 or 48108.</p>`;return}
+  const n=r.jobs.length;
+  box.innerHTML=`<p class="count">${n} ${n===1?"job":"jobs"} within ${S.radius} miles${S.bus?" on a bus line":""}</p>`+
+   (n?`<div class="list">${r.jobs.map(jobCard).join("")}</div>`:`<div class="empty"><p>No jobs match. Try a bigger distance or turn off "Only near a bus line".</p></div>`);
+}
+function renderSearch(){
+  const pols=[["all","All fair-chance"]].concat(Object.keys(POLICY).map(k=>[k,POLICY[k].label]));
+  view.innerHTML=`<h1>Find a job</h1>
+  <p class="lede">Every job here is from an employer that considers people with records.</p>
+  <p class="sample">Test version: these are sample listings, not real jobs.</p>
+  <div class="stack">
+   <div class="field"><label for="q">What kind of work?</label><input type="text" id="q" value="${esc(S.q)}" placeholder="Example: cook, warehouse, cleaning" autocomplete="off"></div>
+   <div class="quick">${QUICK.map(([l,k])=>`<button data-quick="${k}">${esc(l)}</button>`).join("")}</div>
+   <div class="field"><label for="zip">Your ZIP code</label><input type="text" id="zip" inputmode="numeric" maxlength="5" value="${esc(S.zip)}"></div>
+   <div class="field"><span class="lbl" id="farlbl">How far can you travel?</span>
+    <div class="seg" role="group" aria-labelledby="farlbl">${[5,10,15,25].map(m=>`<button data-radius="${m}" aria-pressed="${S.radius===m}">${m} mi</button>`).join("")}</div>
+    <span class="hint">We never show jobs farther than 25 miles.</span></div>
+   <label class="toggle"><input type="checkbox" id="bus" ${S.bus?"checked":""}> Only near a bus line</label>
+   <div class="field"><span class="lbl" id="pollbl">Background policy</span>
+    <div class="chips" role="group" aria-labelledby="pollbl">${pols.map(([k,l])=>`<button class="chip" data-policy="${k}" aria-pressed="${S.policy===k}">${esc(l)}</button>`).join("")}</div></div>
+  </div>
+  <div id="results"></div>`;
+  renderResults();
+}
+
+/* ---------- Saved ---------- */
+function renderSaved(){
+  const ids=Object.keys(S.saved).filter(k=>S.saved[k]);
+  const home=ZIPS[S.zip]||ZIPS["48197"];
+  view.innerHTML=`<h1>Saved jobs</h1><p class="lede">Mark where you are with each job so you can keep track.</p>`+
+  (ids.length?`<div class="list">${ids.map(id=>{const j=JOBS.find(x=>x.id==id);if(!j)return"";const st=S.saved[id];
+   return `<article class="card"><div class="row"><div class="logo" aria-hidden="true">${esc(initials(j.co))}</div>
+    <div class="grow"><div class="title">${esc(j.title)}</div><div class="meta">${esc(j.co)} · ${esc(j.city)}, MI · ${miles(home,j.ll).toFixed(1)} mi</div></div>
+    <button class="x" data-unsave="${j.id}" aria-label="Remove ${esc(j.title)} from saved">✕</button></div>
+    <div class="policy"><b>✓ ${esc(POLICY[j.p].label)}</b></div>
+    <div class="status" role="group" aria-label="Application status">${[["not","Not applied"],["applied","Applied"],["interview","Interview"]].map(([k,l])=>`<button data-status="${j.id}:${k}" aria-pressed="${st===k}">${l}</button>`).join("")}</div>
+   </article>`}).join("")}</div>`
+  :`<div class="empty"><p>No saved jobs yet. Tap <b>Save</b> on any job to keep it here.</p><button class="primary" data-tab="search">Find jobs</button></div>`);
+}
+
+/* ---------- Resume ---------- */
+const R=()=>S.resume;
+function newJob(){return {kind:"inside",area:"Porter",title:"",show:"state",facility:"",employer:"",from:"",to:"",duties:[],own:""}}
+function employerLine(j){
+  if(j.kind==="inside")return (j.show==="facility"&&j.facility?j.facility:"State of Michigan")+", "+(j.area==="Other"?"Work Program":j.area.split(" / ")[0]);
+  return j.employer||(j.kind==="training"?"Training program":"Employer");
+}
+function jobDuties(j){return j.duties.concat(j.own.trim()?[j.own.trim()]:[])}
+function stepHead(n,t){return `<h1>Build your resume</h1><p class="note">Step ${n} of 4: ${t}</p><div class="progress" aria-hidden="true">${[1,2,3,4].map(i=>`<i class="${i<=n?"on":""}"></i>`).join("")}</div>`}
+function nav(back,next,nextLabel){return `<div class="navrow">${back?`<button class="ghost" data-step="${back}">Back</button>`:`<button class="ghost" data-tab="search">Save for later</button>`}<button class="primary" data-step="${next}">${nextLabel||"Next"}</button></div>`}
+function renderResume(){
+  const r=R();const ex=r.example?`<p class="sample">This is an example resume. <button class="ghost" style="min-height:40px;margin-left:6px" data-clear="1">Start my own</button></p>`:"";
+  if(S.step===1){view.innerHTML=stepHead(1,"About you")+ex+`<div class="stack"><p class="lede" style="margin:0">Employers use this to contact you. You can change it anytime.</p>
+   <div class="field"><label for="r_name">Full name</label><input type="text" id="r_name" data-r="name" value="${esc(r.name)}"></div>
+   <div class="field"><label for="r_phone">Phone number</label><input type="tel" id="r_phone" data-r="phone" value="${esc(r.phone)}"></div>
+   <div class="field"><label for="r_email">Email (optional)</label><input type="email" id="r_email" data-r="email" value="${esc(r.email)}"><span class="hint">No email yet? That's okay. You can skip this.</span></div>
+   <div class="field"><label for="r_city">City and state</label><input type="text" id="r_city" data-r="city" value="${esc(r.city)}" placeholder="Example: Ypsilanti, MI"></div></div>`+nav(0,2);return}
+  if(S.step===2){view.innerHTML=stepHead(2,"Work you've done")+ex+`<p class="lede">All work counts, including jobs and programs you did while incarcerated. Pick your job and we'll list common duties for you to choose from.</p>
+   <div class="stack">${r.jobs.map((j,i)=>jobEditor(j,i)).join("")}<button class="ghost" data-addjob="1">+ Add another job</button></div>`+nav(1,3);return}
+  if(S.step===3){view.innerHTML=stepHead(3,"Skills and certificates")+ex+`<div class="stack">
+   <div class="field"><span class="lbl" id="sklbl">Skills. Tap all that fit</span><div class="chips" role="group" aria-labelledby="sklbl">${SKILLS.map(s=>`<button class="chip" data-skill="${esc(s)}" aria-pressed="${r.skills.includes(s)}">${esc(s)}</button>`).join("")}</div></div>
+   <div class="field"><span class="lbl">Certificates and training</span>
+    ${r.certs.map((c,i)=>`<div class="box" style="flex-direction:row;align-items:center"><div class="grow"><b>${esc(c.name)}</b><div class="meta">${esc(c.year)}</div></div><button class="x" data-delcert="${i}" aria-label="Remove ${esc(c.name)}">✕</button></div>`).join("")}
+    <div class="box"><div class="two"><div class="field"><label for="c_name">Certificate</label><input type="text" id="c_name" placeholder="Example: OSHA 10"></div><div class="field"><label for="c_year">Year</label><input type="text" id="c_year" inputmode="numeric" maxlength="4" placeholder="2025"></div></div>
+     <div class="chips">${CERT_SUGGEST.map(c=>`<button class="chip" data-certsug="${esc(c)}">${esc(c)}</button>`).join("")}</div>
+     <button class="ghost" data-addcert="1">+ Add certificate</button></div></div></div>`+nav(2,4,"See my resume");return}
+  view.innerHTML=stepHead(4,"Check it over")+ex+`<div class="paper" id="paper">${resumeHTML()}</div>
+   <p class="note" style="margin-top:10px">Skills-based layout. Dates show years only. Nothing here mentions a record.</p>
+   <div class="stack" style="margin-top:16px"><button class="primary" data-pdf="1">Download PDF</button>${S.pdfMsg?`<p class="msg ${S.pdfMsg.startsWith("✓")?"":"err"}">${esc(S.pdfMsg)}</p>`:""}
+   <div class="navrow" style="margin-top:0"><button class="ghost" data-step="2">Edit</button><button class="ghost" data-tab="search">Find jobs</button></div></div>`;
+}
+function jobEditor(j,i){
+  const kinds=[["regular","A regular job"],["inside","A job or program while incarcerated"],["training","Training or volunteer work"]];
+  const list=DUTIES[j.area]||[];
+  return `<div class="box"><div class="row" style="align-items:center"><b class="grow">Job ${i+1}</b>${S.resume.jobs.length>1?`<button class="x" data-deljob="${i}" aria-label="Remove job ${i+1}">✕</button>`:""}</div>
+   <div class="field"><span class="lbl" id="k${i}">Where did you do this work?</span><div class="stack" style="gap:8px" role="group" aria-labelledby="k${i}">${kinds.map(([k,l])=>`<button class="chip" style="border-radius:10px;text-align:left;min-height:52px" data-kind="${i}:${k}" aria-pressed="${j.kind===k}">${l}</button>`).join("")}</div></div>
+   <div class="field"><label for="area${i}">What kind of work was it?</label><select id="area${i}" data-area="${i}">${Object.keys(DUTIES).map(a=>`<option ${a===j.area?"selected":""}>${esc(a)}</option>`).join("")}</select></div>
+   <div class="field"><label for="title${i}">Your job title</label><input type="text" id="title${i}" data-job="${i}:title" value="${esc(j.title)}" placeholder="Example: ${esc(j.area==="Other"?"Clerk":j.area.split(" / ")[0]+" worker")}"></div>
+   ${j.kind==="inside"?`<div class="field" style="background:var(--sunk);padding:12px;border-radius:10px"><span class="lbl">How should the employer show on your resume?</span>
+     <label class="check"><input type="radio" name="show${i}" data-show="${i}:state" ${j.show==="state"?"checked":""}> State of Michigan</label>
+     <label class="check"><input type="radio" name="show${i}" data-show="${i}:facility" ${j.show==="facility"?"checked":""}> The facility's name</label>
+     ${j.show==="facility"?`<input type="text" aria-label="Facility name" data-job="${i}:facility" value="${esc(j.facility)}" placeholder="Facility name">`:""}
+     <span class="hint">You choose. We never add anything about your record.</span></div>`
+    :`<div class="field"><label for="emp${i}">${j.kind==="training"?"Program name":"Employer"}</label><input type="text" id="emp${i}" data-job="${i}:employer" value="${esc(j.employer)}"></div>`}
+   <div class="two"><div class="field"><label for="from${i}">From (year)</label><input type="text" id="from${i}" inputmode="numeric" maxlength="4" data-job="${i}:from" value="${esc(j.from)}"></div><div class="field"><label for="to${i}">To (year)</label><input type="text" id="to${i}" inputmode="numeric" maxlength="4" data-job="${i}:to" value="${esc(j.to)}"></div></div>
+   <div class="field"><span class="lbl">What did you do? Check all that fit</span>
+    ${list.length?list.map(d=>`<label class="check"><input type="checkbox" data-duty="${i}" value="${esc(d)}" ${j.duties.includes(d)?"checked":""}> ${esc(d)}</label>`).join(""):`<span class="hint">Write your duties below.</span>`}
+    <label for="own${i}" class="hint">Something else? Write it in your own words</label><input type="text" id="own${i}" data-job="${i}:own" value="${esc(j.own)}"></div></div>`;
+}
+function summaryLine(r){
+  const areas=[...new Set(r.jobs.map(j=>j.area==="Other"?null:j.area.split(" / ")[0].toLowerCase()).filter(Boolean))];
+  const sk=r.skills.slice(0,3).map(s=>s.toLowerCase());
+  if(!areas.length&&!sk.length)return "";
+  return "Hardworking and dependable worker"+(areas.length?" with experience in "+areas.join(" and "):"")+(sk.length?", skilled in "+sk.join(", "):"")+".";
+}
+function resumeHTML(){
+  const r=R();const contact=[r.city,r.phone,r.email].filter(Boolean).map(esc).join(" · ");
+  return `<div><div class="nm">${esc(r.name||"Your name")}</div><div>${contact}</div></div>
+   ${summaryLine(r)?`<div><div class="sec">SUMMARY</div><p style="margin-top:4px">${esc(summaryLine(r))}</p></div>`:""}
+   ${r.skills.length?`<div><div class="sec">SKILLS</div><ul>${r.skills.map(s=>`<li>${esc(s)}</li>`).join("")}</ul></div>`:""}
+   <div><div class="sec">WORK EXPERIENCE</div>${r.jobs.map(j=>`<div style="margin-top:6px"><b>${esc(j.title||j.area.split(" / ")[0]+" Worker")}</b><div>${esc(employerLine(j))}${j.from||j.to?" · "+esc(j.from)+(j.to?"–"+esc(j.to):""):""}</div>${jobDuties(j).length?`<ul>${jobDuties(j).map(d=>`<li>${esc(d)}</li>`).join("")}</ul>`:""}</div>`).join("")}</div>
+   ${r.certs.length?`<div><div class="sec">TRAINING AND CERTIFICATES</div><ul>${r.certs.map(c=>`<li>${esc(c.name)}${c.year?" ("+esc(c.year)+")":""}</li>`).join("")}</ul></div>`:""}`;
+}
+async function makePDF(){
+  const r=R();
+  if(!window.jspdf){S.pdfMsg="The PDF tool didn't load. Check your connection and try again.";return render()}
+  const doc=new window.jspdf.jsPDF({unit:"pt",format:"letter"});const W=612,M=56;let y=64;
+  const line=(t,size,bold,gap)=>{doc.setFont("helvetica",bold?"bold":"normal");doc.setFontSize(size);doc.splitTextToSize(t,W-2*M).forEach(l=>{if(y>740){doc.addPage();y=64}doc.text(l,M,y);y+=size*1.35});y+=gap||0};
+  const bullet=t=>{doc.setFont("helvetica","normal");doc.setFontSize(11);doc.splitTextToSize(t,W-2*M-14).forEach((l,k)=>{if(y>740){doc.addPage();y=64}if(k===0)doc.text("•",M,y);doc.text(l,M+14,y);y+=15})};
+  const sec=t=>{y+=8;line(t,11,true,0);doc.setDrawColor(150);doc.line(M,y-9,W-M,y-9);y+=4};
+  line(r.name||"Your name",20,true,2);line([r.city,r.phone,r.email].filter(Boolean).join("  ·  "),11,false,4);
+  const sum=summaryLine(r);if(sum){sec("SUMMARY");line(sum,11,false,0)}
+  if(r.skills.length){sec("SKILLS");r.skills.forEach(bullet)}
+  sec("WORK EXPERIENCE");r.jobs.forEach(j=>{line(j.title||j.area.split(" / ")[0]+" Worker",12,true,0);line(employerLine(j)+(j.from||j.to?"  ·  "+j.from+(j.to?"–"+j.to:""):""),11,false,2);jobDuties(j).forEach(bullet);y+=6});
+  if(r.certs.length){sec("TRAINING AND CERTIFICATES");r.certs.forEach(c=>bullet(c.name+(c.year?" ("+c.year+")":"")))}
+  const data=doc.output("arraybuffer");
+  try{const dl=await window.claude?.use?.("downloads");
+    if(!dl){doc.save("Resume - "+(r.name||"ConnectU")+".pdf");S.pdfMsg="✓ Resume PDF saved.";return render()}
+    await dl.save({filename:"Resume - "+(r.name||"ConnectU")+".pdf",data});S.pdfMsg="✓ Resume PDF saved.";
+  }catch(e){S.pdfMsg=e&&e.code==="declined"?"Download canceled.":"Couldn't save the PDF here. Try again."}
+  render();
+}
+
+/* ---------- Shell ---------- */
+function render(){
+  document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-current",b.dataset.tab===S.tab?"page":"false"));
+  const n=Object.keys(S.saved).filter(k=>S.saved[k]).length;document.getElementById("savedLabel").textContent=n?`Saved (${n})`:"Saved";
+  if(S.tab==="search")renderSearch();else if(S.tab==="saved")renderSaved();else renderResume();
+}
+document.addEventListener("click",e=>{
+  const t=e.target.closest("button");if(!t)return;const d=t.dataset;
+  if(d.tab){S.tab=d.tab;S.pdfMsg="";render();window.scrollTo(0,0);return}
+  if(d.quick){S.q=d.quick;const q=document.getElementById("q");if(q)q.value=d.quick;renderResults();return}
+  if(d.radius){S.radius=+d.radius;document.querySelectorAll("[data-radius]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.radius===S.radius));renderResults();return}
+  if(d.policy){S.policy=d.policy;document.querySelectorAll("[data-policy]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.policy===S.policy));renderResults();return}
+  if(d.save){const id=d.save;S.saved[id]=S.saved[id]?undefined:"not";if(!S.saved[id])delete S.saved[id];saveState();t.setAttribute("aria-pressed",!!S.saved[id]);t.textContent=S.saved[id]?"Saved":"Save";const n=Object.keys(S.saved).length;document.getElementById("savedLabel").textContent=n?`Saved (${n})`:"Saved";return}
+  if(d.unsave){delete S.saved[d.unsave];saveState();render();return}
+  if(d.status){const [id,st]=d.status.split(":");S.saved[id]=st;saveState();render();return}
+  const r=S.resume;
+  if(d.clear){S.resume={name:"",phone:"",email:"",city:"",jobs:[newJob()],skills:[],certs:[],example:false};saveState();S.step=1;render();return}
+  if(d.step){S.step=+d.step;S.pdfMsg="";render();window.scrollTo(0,0);return}
+  if(d.addjob){r.jobs.push(newJob());saveState();render();return}
+  if(d.deljob){r.jobs.splice(+d.deljob,1);saveState();render();return}
+  if(d.kind){const [i,k]=d.kind.split(":");r.jobs[i].kind=k;saveState();render();return}
+  if(d.skill){const s=d.skill;r.skills=r.skills.includes(s)?r.skills.filter(x=>x!==s):r.skills.concat(s);t.setAttribute("aria-pressed",r.skills.includes(s));saveState();return}
+  if(d.certsug){const n=document.getElementById("c_name");if(n){n.value=d.certsug;document.getElementById("c_year").focus()}return}
+  if(d.addcert){const n=document.getElementById("c_name").value.trim(),y=document.getElementById("c_year").value.trim();if(!n)return;r.certs.push({name:n,year:y});saveState();render();return}
+  if(d.delcert){r.certs.splice(+d.delcert,1);saveState();render();return}
+  if(d.pdf){makePDF();return}
+});
+document.addEventListener("input",e=>{
+  const t=e.target,d=t.dataset,r=S.resume;
+  if(t.id==="q"){S.q=t.value;renderResults();return}
+  if(t.id==="zip"){S.zip=t.value.replace(/\D/g,"");if(S.zip.length===5||!S.zip.length)renderResults();return}
+  if(d.r){r[d.r]=t.value;saveState();return}
+  if(d.job){const [i,f]=d.job.split(":");r.jobs[i][f]=t.value;saveState();return}
+});
+document.addEventListener("change",e=>{
+  const t=e.target,d=t.dataset,r=S.resume;
+  if(t.id==="bus"){S.bus=t.checked;renderResults();return}
+  if(d.area){const j=r.jobs[+d.area];j.area=t.value;j.duties=[];saveState();render();return}
+  if(d.duty){const j=r.jobs[+d.duty];j.duties=t.checked?j.duties.concat(t.value):j.duties.filter(x=>x!==t.value);saveState();return}
+  if(d.show){const [i,s]=d.show.split(":");r.jobs[i].show=s;saveState();render();return}
+});
+render();
+})();
+</script>
+
+</body></html>
