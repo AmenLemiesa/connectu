@@ -107,7 +107,9 @@ const ZIPS={"48103":[42.279,-83.788],"48104":[42.267,-83.727],"48105":[42.304,-8
 const POLICY={
   btb:{label:"Ban-the-Box",why:"Asks about records only after a job offer."},
   nocheck:{label:"No background check",why:"The job listing says there is no background check."},
-  sc:{label:"Second Chance employer",why:"Known to hire people with records."}
+  sc:{label:"Second Chance employer",why:"Known to hire people with records."},
+  fc:{label:"Fair-chance statement",why:"We scanned the posting and it says the employer considers applicants with records."},
+  none:{label:"No statement found",why:"We scanned the posting and found no fair-chance language. Ask the employer.",hidden:true}
 };
 const JOBS=[
  {id:1,title:"Line Cook",co:"Maple Street Grill",city:"Ann Arbor",ll:[42.2797,-83.7480],pay:"$16–18/hr",type:"Full time",p:"btb",bus:true,kw:"food cook kitchen restaurant",desc:"Cook breakfast and lunch orders on a busy line. Training provided."},
@@ -145,6 +147,49 @@ const EXAMPLE_RESUME={name:"Jordan Taylor",phone:"(734) 555-0142",email:"",city:
   skills:["Cooking","Food safety","Teamwork","Reliable and on time"],
   certs:[{name:"GED",year:"2023"},{name:"ServSafe Food Handler",year:"2025"}],example:true};
 
+/* ---------- Greenhouse Job Board API ----------
+   Public, no API key: GET https://boards-api.greenhouse.io/v1/boards/{board_token}/jobs?content=true
+   Each board's jobs are pulled, normalized into our job shape, scanned for fair-chance language,
+   geocoded against a small hardcoded place table, and cached in localStorage for 30 minutes.
+   If every board fails (offline, blocked network, sandboxed viewer) we fall back to GH_SAMPLE,
+   hardcoded data in the exact Greenhouse response format. */
+const GH_API="https://boards-api.greenhouse.io/v1/boards/";
+const GH_DEFAULT_BOARDS=["airbnb","stripe","duolingo"];
+const GH_TTL=30*60*1000;
+const GH_FAIR=/fair[\s-]?chance|arrest(?:s)? (?:and|or) conviction|conviction record|criminal (?:history|histories|background|record)|second[\s-]chance|justice[\s-]involved/i;
+const PAY_RE=/\$\s?\d[\d,]*(?:\.\d+)?(?:\s*[kK])?(?:\s*(?:-|–|to)\s*\$?\s?\d[\d,]*(?:\.\d+)?(?:\s*[kK])?)?(?:\s*(?:\/|per)\s*(?:hr|hour|yr|year|annum))?/;
+const PLACES={"ann arbor":[42.2808,-83.7430],"ypsilanti":[42.2411,-83.6130],"saline":[42.1670,-83.7810],"chelsea":[42.3181,-84.0205],"milan":[42.0853,-83.6824],"belleville":[42.2048,-83.4852],"canton":[42.3087,-83.4822],"plymouth":[42.3714,-83.4702],"dearborn":[42.3223,-83.1763],"livonia":[42.3684,-83.3527],"novi":[42.4806,-83.4755],"detroit":[42.3314,-83.0458],"southfield":[42.4734,-83.2219],"troy":[42.6064,-83.1498],"lansing":[42.7325,-84.5555],"grand rapids":[42.9634,-85.6681]};
+const GH_SAMPLE={
+ "arborhospitality":{name:"Arbor Hospitality Group",jobs:[
+  {id:4410021,title:"Banquet Server",location:{name:"Ann Arbor, MI"},absolute_url:"",updated_at:"2026-12-08T14:02:11-05:00",departments:[{name:"Food & Beverage"}],
+   content:"&lt;p&gt;Set up and serve banquets and events. Part-time, evenings and weekends. Pay: $17/hr plus tips.&lt;/p&gt;&lt;p&gt;We are a fair chance employer and consider qualified applicants with arrest and conviction records.&lt;/p&gt;"},
+  {id:4410037,title:"Line Cook",location:{name:"Ypsilanti, MI"},absolute_url:"",updated_at:"2026-12-05T09:40:00-05:00",departments:[{name:"Culinary"}],
+   content:"&lt;p&gt;Full-time line cook for a busy hotel kitchen. $18 - $20/hr. ServSafe a plus; we will train.&lt;/p&gt;&lt;p&gt;Fair chance hiring: a criminal record does not automatically disqualify you.&lt;/p&gt;"}]},
+ "greatlakeslogistics":{name:"Great Lakes Logistics",jobs:[
+  {id:7720115,title:"Warehouse Associate, 2nd Shift",location:{name:"Canton, MI"},absolute_url:"",updated_at:"2026-12-09T16:15:00-05:00",departments:[{name:"Operations"}],
+   content:"&lt;p&gt;Full-time. Pick, pack and ship orders. $19.50/hr with shift differential. Lift up to 50 lbs.&lt;/p&gt;&lt;p&gt;Second chance employer. We welcome applicants who are justice-involved.&lt;/p&gt;"},
+  {id:7720140,title:"Delivery Driver Helper",location:{name:"Detroit, MI"},absolute_url:"",updated_at:"2026-12-01T08:00:00-05:00",departments:[{name:"Operations"}],
+   content:"&lt;p&gt;Full-time. Help drivers load and deliver furniture. $17/hr.&lt;/p&gt;&lt;p&gt;We consider applicants with criminal histories in line with the Fair Chance Act.&lt;/p&gt;"}]},
+ "brightpathsupport":{name:"BrightPath Support",jobs:[
+  {id:5530902,title:"Customer Support Representative",location:{name:"Remote (US)"},absolute_url:"",updated_at:"2026-12-10T11:20:00-05:00",departments:[{name:"Customer Experience"}],
+   content:"&lt;p&gt;Full-time remote role answering customer chats and calls. $16 - $18/hr. Laptop provided.&lt;/p&gt;&lt;p&gt;We are a fair chance employer.&lt;/p&gt;"},
+  {id:5530977,title:"Data Entry Clerk",location:{name:"Ann Arbor, MI"},absolute_url:"",updated_at:"2026-11-28T10:00:00-05:00",departments:[{name:"Operations"}],
+   content:"&lt;p&gt;Part-time. Enter and check order records. $15/hr.&lt;/p&gt;"}]}
+};
+function ghText(html){const t=document.createElement("textarea");t.innerHTML=html||"";const d=new DOMParser().parseFromString(t.value,"text/html");return (d.body.textContent||"").replace(/\s+/g," ").trim()}
+const pretty=t=>t.replace(/[-_]/g," ").replace(/\b\w/g,c=>c.toUpperCase());
+function ghPlace(name){const n=(name||"").toLowerCase();if(/remote|anywhere/.test(n))return {remote:true};for(const k in PLACES)if(n.includes(k))return {ll:PLACES[k]};return {}}
+function ghNormalize(token,j,company){
+  const text=ghText(j.content),loc=(j.location&&j.location.name)||"Location not listed",pl=ghPlace(loc);
+  const m=text.match(PAY_RE);
+  const type=/\bintern(ship)?\b/i.test(j.title)?"Internship":/part[\s-]time/i.test(text)?"Part time":/full[\s-]time/i.test(text)?"Full time":"See posting";
+  return {id:"gh-"+token+"-"+j.id,src:"gh",board:token,title:j.title,co:company||j.company_name||pretty(token),city:loc,
+    ll:pl.ll||null,remote:!!pl.remote,pay:m?m[0].replace(/\s+/g," "):"Pay not listed",type,p:GH_FAIR.test(text)?"fc":"none",bus:null,
+    kw:[j.title,...(j.departments||[]).map(d=>d.name)].join(" ").toLowerCase(),
+    desc:text.length>320?text.slice(0,320).replace(/\s\S*$/,"")+"…":text,url:j.absolute_url||"",updated:j.updated_at||""};
+}
+const ghSampleJobs=()=>Object.entries(GH_SAMPLE).flatMap(([t,b])=>b.jobs.map(j=>ghNormalize(t,j,b.name)));
+
 function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
 function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 const S={tab:"search",q:"",zip:"48197",radius:10,bus:false,policy:"all",step:1,pdfMsg:"",
@@ -153,28 +198,79 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;"
 const view=document.getElementById("view");
 function miles(a,b){const R=3958.8,r=x=>x*Math.PI/180;const dLat=r(b[0]-a[0]),dLon=r(b[1]-a[1]);const h=Math.sin(dLat/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 const initials=s=>s.replace(/^(The|St\.)\s+/,"").split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase();
-function saveState(){store("cu_saved",S.saved);store("cu_resume",S.resume)}
+function saveState(){store("cu_saved",S.saved);store("cu_resume",S.resume);store("cu_gh_saved",S.ghSaved)}
+S.ghSaved=load("cu_gh_saved",{});
+
+/* ---------- Greenhouse fetch ---------- */
+const GH={status:"idle",boards:load("cu_gh_boards",GH_DEFAULT_BOARDS),jobs:[],errors:[],live:false,at:null,showAll:false,anywhere:true,panel:false,ms:0};
+async function ghFetchBoard(token){
+  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),8000);
+  try{
+    const r=await fetch(GH_API+encodeURIComponent(token)+"/jobs?content=true",{signal:ctl.signal});
+    if(!r.ok)throw new Error(r.status===404?"board not found":"HTTP "+r.status);
+    const data=await r.json();
+    return (data.jobs||[]).map(j=>ghNormalize(token,j));
+  }finally{clearTimeout(tm)}
+}
+async function ghLoad(force){
+  const key=GH.boards.join(","),cache=load("cu_gh_cache",null);
+  if(!force&&cache&&cache.key===key&&Date.now()-cache.at<GH_TTL){
+    Object.assign(GH,{jobs:cache.jobs,errors:cache.errors||[],live:true,at:cache.at,ms:cache.ms||0,status:"ready"});return renderResults()}
+  GH.status="loading";renderResults();
+  const t0=performance.now();
+  const res=await Promise.allSettled(GH.boards.map(ghFetchBoard));
+  const jobs=[],errors=[];
+  res.forEach((r,i)=>{if(r.status==="fulfilled")jobs.push(...r.value);
+    else errors.push(GH.boards[i]+": "+(r.reason&&r.reason.name==="AbortError"?"timed out":(r.reason&&/fetch/i.test(r.reason.message))?"network blocked":(r.reason&&r.reason.message)||"failed"))});
+  GH.ms=Math.round(performance.now()-t0);
+  if(jobs.length){Object.assign(GH,{jobs,errors,live:true,at:Date.now(),status:"ready"});store("cu_gh_cache",{key,jobs,errors,at:GH.at,ms:GH.ms})}
+  else Object.assign(GH,{jobs:ghSampleJobs(),errors,live:false,at:null,status:"ready"});
+  renderResults();
+}
+function ghBar(){
+  const fc=GH.jobs.filter(j=>j.p==="fc").length;
+  let head;
+  if(GH.status==="loading")head=`<b>Pulling jobs from Greenhouse…</b>`;
+  else if(GH.live)head=`<b>● Live from Greenhouse</b><span>${GH.jobs.length} postings from ${GH.boards.length-GH.errors.length} ${GH.boards.length-GH.errors.length===1?"company":"companies"}, ${fc} with fair-chance language. Updated ${new Date(GH.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}${GH.ms?` in ${GH.ms} ms`:""}.</span>`;
+  else head=`<b>○ Sample Greenhouse listings</b><span>Couldn't reach Greenhouse right now, so these are sample postings in the Greenhouse format.</span>`;
+  return `<div class="policy" style="margin-top:18px">${head}
+   ${GH.errors.length&&GH.status!=="loading"?`<span class="note">${GH.errors.map(esc).join(" · ")}</span>`:""}
+   <details id="ghpanel" ${GH.panel?"open":""}><summary>Data sources</summary>
+    <div class="stack" style="gap:10px;margin-top:6px">
+     <span class="hint">Greenhouse company boards we pull from:</span>
+     <div class="chips">${GH.boards.map(b=>`<button class="chip" data-ghdel="${esc(b)}" aria-label="Remove ${esc(b)}">${esc(b)} ✕</button>`).join("")}</div>
+     <div class="two"><input type="text" id="ghadd" placeholder="Board name, e.g. airbnb" autocomplete="off"><button class="ghost" data-ghaddbtn="1">+ Add board</button></div>
+     <label class="check"><input type="checkbox" id="ghany" ${GH.anywhere?"checked":""}> Include Greenhouse jobs outside your area</label>
+     <label class="check"><input type="checkbox" id="ghall" ${GH.showAll?"checked":""}> Show postings with no fair-chance statement</label>
+     <button class="ghost" data-ghrefresh="1">Refresh from Greenhouse</button>
+    </div></details></div>`;
+}
+const allJobs=()=>JOBS.concat(GH.jobs);
+const findJob=id=>allJobs().find(x=>String(x.id)===String(id))||S.ghSaved[id];
 
 /* ---------- Search ---------- */
 function searchResults(){
   const home=ZIPS[S.zip.trim()];
   if(!home)return {err:true};
   const q=S.q.trim().toLowerCase();
-  const out=JOBS.map(j=>({...j,d:miles(home,j.ll)})).filter(j=>
-    j.d<=S.radius && (!S.bus||j.bus) && (S.policy==="all"||j.p===S.policy) &&
+  const gh=GH.jobs.filter(j=>GH.showAll||j.p==="fc").map(j=>({...j,d:j.remote?0:j.ll?miles(home,j.ll):null}));
+  const out=JOBS.map(j=>({...j,d:miles(home,j.ll)})).concat(gh).filter(j=>
+    (j.d==null?GH.anywhere:j.d<=S.radius) && (!S.bus||j.bus===true) && (S.policy==="all"||j.p===S.policy) &&
     (!q || (j.title+" "+j.co+" "+j.kw).toLowerCase().split(/\s+/).some(w=>q.split(/\s+/).some(t=>t.length>1&&w.startsWith(t)))));
-  out.sort((a,b)=>a.d-b.d);return {jobs:out};
+  out.sort((a,b)=>(a.d==null?1e9:a.d)-(b.d==null?1e9:b.d));return {jobs:out};
 }
 function jobCard(j){
   const pol=POLICY[j.p],sv=!!S.saved[j.id];
   return `<article class="card">
    <div class="row"><div class="logo" aria-hidden="true">${esc(initials(j.co))}</div>
-    <div class="grow"><div class="title">${esc(j.title)}</div><div class="meta">${esc(j.co)}</div><div class="meta">${esc(j.city)}, MI · ${j.d!=null?j.d.toFixed(1)+" mi · ":""}${esc(j.pay)}</div></div>
-    <button class="save" data-save="${j.id}" aria-pressed="${sv}">${sv?"Saved":"Save"}</button></div>
-   <div class="policy"><b>✓ ${esc(pol.label)}</b><span>${esc(j.why||pol.why)}</span></div>
-   <div class="badges">${j.bus?'<span class="badge bus">Near a bus line</span>':'<span class="badge">No bus nearby</span>'}<span class="badge">${esc(j.type)}</span></div>
-   <div class="status two" role="group" aria-label="Mark ${esc(j.title)}">${[["applied","Applied"],["interview","Interviewing"]].map(([k,l])=>`<button data-mark="${j.id}:${k}" aria-pressed="${S.saved[j.id]===k}">${l}</button>`).join("")}</div>
-   <details><summary>More about this job</summary><p>${esc(j.desc)}</p><p class="note">How to apply: apply in person or on the employer's website.</p></details>
+    <div class="grow"><div class="title">${esc(j.title)}</div><div class="meta">${esc(j.co)}</div><div class="meta">${esc(j.city)}${j.src?"":", MI"} · ${j.remote?"Remote · ":j.d!=null?j.d.toFixed(1)+" mi · ":"Outside your area · "}${esc(j.pay)}</div></div>
+    <button class="save" data-save="${esc(j.id)}" aria-pressed="${sv}">${sv?"Saved":"Save"}</button></div>
+   <div class="policy"><b>${j.p==="none"?"?":"✓"} ${esc(pol.label)}</b><span>${esc(j.why||pol.why)}</span></div>
+   <div class="badges">${j.bus===true?'<span class="badge bus">Near a bus line</span>':j.bus===false?'<span class="badge">No bus nearby</span>':j.remote?'':'<span class="badge">Bus info unknown</span>'}<span class="badge">${esc(j.type)}</span>${j.src?`<span class="badge">${GH.live?"via Greenhouse":"Greenhouse sample"}</span>`:""}</div>
+   <div class="status two" role="group" aria-label="Mark ${esc(j.title)}">${[["applied","Applied"],["interview","Interviewing"]].map(([k,l])=>`<button data-mark="${esc(j.id)}:${k}" aria-pressed="${S.saved[j.id]===k}">${l}</button>`).join("")}</div>
+   <details><summary>More about this job</summary><p>${esc(j.desc)}</p>${j.src
+     ?`<p class="note">${j.updated?"Updated "+esc(new Date(j.updated).toLocaleDateString())+". ":""}${j.url?`<a href="${esc(j.url)}" target="_blank" rel="noopener">Apply on the company's site</a>`:"Sample posting, no apply link."}</p>`
+     :`<p class="note">How to apply: apply in person or on the employer's website.</p>`}</details>
   </article>`;
 }
 function renderResults(){
@@ -182,14 +278,14 @@ function renderResults(){
   const r=searchResults();
   if(r.err){box.innerHTML=`<p class="count">We don't have that ZIP code yet.</p><p class="note">This test version covers Washtenaw County. Try 48197, 48104 or 48108.</p>`;return}
   const n=r.jobs.length;
-  box.innerHTML=`<p class="count">${n} ${n===1?"job":"jobs"} within ${S.radius} miles${S.bus?" on a bus line":""}</p>`+
+  box.innerHTML=ghBar()+`<p class="count">${n} ${n===1?"job":"jobs"} within ${S.radius} miles${S.bus?" on a bus line":""}</p>`+
    (n?`<div class="list">${r.jobs.map(jobCard).join("")}</div>`:`<div class="empty"><p>No jobs match. Try a bigger distance or turn off "Only near a bus line".</p></div>`);
 }
 function renderSearch(){
-  const pols=[["all","All fair-chance"]].concat(Object.keys(POLICY).map(k=>[k,POLICY[k].label]));
+  const pols=[["all","All fair-chance"]].concat(Object.keys(POLICY).filter(k=>!POLICY[k].hidden).map(k=>[k,POLICY[k].label]));
   view.innerHTML=`<h1>Find a job</h1>
   <p class="lede">Every job here is from an employer that considers people with records.</p>
-  <p class="sample">Test version: these are sample listings, not real jobs.</p>
+  <p class="sample">Local listings are samples. Greenhouse postings are scanned for fair-chance language.</p>
   <div class="stack">
    <div class="field"><label for="q">What kind of work?</label><input type="text" id="q" value="${esc(S.q)}" placeholder="Example: cook, warehouse, cleaning" autocomplete="off"></div>
    <div class="quick">${QUICK.map(([l,k])=>`<button data-quick="${k}">${esc(l)}</button>`).join("")}</div>
@@ -210,12 +306,13 @@ function renderSaved(){
   const ids=Object.keys(S.saved).filter(k=>S.saved[k]);
   const home=ZIPS[S.zip]||ZIPS["48197"];
   view.innerHTML=`<h1>Saved jobs</h1><p class="lede">Mark where you are with each job so you can keep track.</p>`+
-  (ids.length?`<div class="list">${ids.map(id=>{const j=JOBS.find(x=>x.id==id);if(!j)return"";const st=S.saved[id];
+  (ids.length?`<div class="list">${ids.map(id=>{const j=findJob(id);if(!j)return"";const st=S.saved[id];
+   const where=j.remote?"Remote":j.ll?miles(home,j.ll).toFixed(1)+" mi":"Outside your area";
    return `<article class="card"><div class="row"><div class="logo" aria-hidden="true">${esc(initials(j.co))}</div>
-    <div class="grow"><div class="title">${esc(j.title)}</div><div class="meta">${esc(j.co)} · ${esc(j.city)}, MI · ${miles(home,j.ll).toFixed(1)} mi</div></div>
-    <button class="x" data-unsave="${j.id}" aria-label="Remove ${esc(j.title)} from saved">✕</button></div>
-    <div class="policy"><b>✓ ${esc(POLICY[j.p].label)}</b></div>
-    <div class="status" role="group" aria-label="Application status">${[["not","Not applied"],["applied","Applied"],["interview","Interviewing"]].map(([k,l])=>`<button data-status="${j.id}:${k}" aria-pressed="${st===k}">${l}</button>`).join("")}</div>
+    <div class="grow"><div class="title">${esc(j.title)}</div><div class="meta">${esc(j.co)} · ${esc(j.city)}${j.src?"":", MI"} · ${where}</div></div>
+    <button class="x" data-unsave="${esc(j.id)}" aria-label="Remove ${esc(j.title)} from saved">✕</button></div>
+    <div class="policy"><b>${j.p==="none"?"?":"✓"} ${esc(POLICY[j.p].label)}</b>${j.url?`<span><a href="${esc(j.url)}" target="_blank" rel="noopener">Apply on the company's site</a></span>`:""}</div>
+    <div class="status" role="group" aria-label="Application status">${[["not","Not applied"],["applied","Applied"],["interview","Interviewing"]].map(([k,l])=>`<button data-status="${esc(j.id)}:${k}" aria-pressed="${st===k}">${l}</button>`).join("")}</div>
    </article>`}).join("")}</div>`
   :`<div class="empty"><p>No saved jobs yet. Tap <b>Save</b> on any job to keep it here.</p><button class="primary" data-tab="search">Find jobs</button></div>`);
 }
@@ -315,9 +412,13 @@ document.addEventListener("click",e=>{
   if(d.quick){S.q=d.quick;const q=document.getElementById("q");if(q)q.value=d.quick;renderResults();return}
   if(d.radius){S.radius=+d.radius;document.querySelectorAll("[data-radius]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.radius===S.radius));renderResults();return}
   if(d.policy){S.policy=d.policy;document.querySelectorAll("[data-policy]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.policy===S.policy));renderResults();return}
-  if(d.save){const id=d.save;S.saved[id]=S.saved[id]?undefined:"not";if(!S.saved[id])delete S.saved[id];saveState();t.setAttribute("aria-pressed",!!S.saved[id]);t.textContent=S.saved[id]?"Saved":"Save";const n=Object.keys(S.saved).length;document.getElementById("savedLabel").textContent=n?`Saved (${n})`:"Saved";return}
-  if(d.unsave){delete S.saved[d.unsave];saveState();render();return}
-  if(d.mark){const [id,st]=d.mark.split(":");S.saved[id]=S.saved[id]===st?"not":st;saveState();
+  if(d.ghdel){GH.boards=GH.boards.filter(b=>b!==d.ghdel);store("cu_gh_boards",GH.boards);ghLoad(true);return}
+  if(d.ghaddbtn){const v=(document.getElementById("ghadd").value||"").trim().toLowerCase().replace(/[^a-z0-9_-]/g,"");if(!v||GH.boards.includes(v))return;GH.boards.push(v);store("cu_gh_boards",GH.boards);ghLoad(true);return}
+  if(d.ghrefresh){ghLoad(true);return}
+  if(d.save){const id=d.save;S.saved[id]=S.saved[id]?undefined:"not";if(!S.saved[id])delete S.saved[id];
+    const gj=GH.jobs.find(x=>x.id===id);if(gj&&S.saved[id])S.ghSaved[id]=gj;else delete S.ghSaved[id];saveState();t.setAttribute("aria-pressed",!!S.saved[id]);t.textContent=S.saved[id]?"Saved":"Save";const n=Object.keys(S.saved).length;document.getElementById("savedLabel").textContent=n?`Saved (${n})`:"Saved";return}
+  if(d.unsave){delete S.saved[d.unsave];delete S.ghSaved[d.unsave];saveState();render();return}
+  if(d.mark){const [id,st]=d.mark.split(":");S.saved[id]=S.saved[id]===st?"not":st;const gj=GH.jobs.find(x=>x.id===id);if(gj)S.ghSaved[id]=gj;saveState();
     if(S.tab==="search"){renderResults();const n=Object.keys(S.saved).length;document.getElementById("savedLabel").textContent=n?`Saved (${n})`:"Saved"}else render();return}
   if(d.status){const [id,st]=d.status.split(":");S.saved[id]=st;saveState();render();return}
   const r=S.resume;
@@ -342,11 +443,16 @@ document.addEventListener("input",e=>{
 document.addEventListener("change",e=>{
   const t=e.target,d=t.dataset,r=S.resume;
   if(t.id==="bus"){S.bus=t.checked;renderResults();return}
+  if(t.id==="ghany"){GH.anywhere=t.checked;renderResults();return}
+  if(t.id==="ghall"){GH.showAll=t.checked;renderResults();return}
   if(d.area){const j=r.jobs[+d.area];j.area=t.value;j.duties=[];saveState();render();return}
   if(d.duty){const j=r.jobs[+d.duty];j.duties=t.checked?j.duties.concat(t.value):j.duties.filter(x=>x!==t.value);saveState();return}
   if(d.show){const [i,s]=d.show.split(":");r.jobs[i].show=s;saveState();render();return}
 });
+document.addEventListener("toggle",e=>{if(e.target.id==="ghpanel")GH.panel=e.target.open},true);
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="ghadd"){e.preventDefault();document.querySelector("[data-ghaddbtn]").click()}});
 render();
+ghLoad(false);
 })();
 </script>
 
