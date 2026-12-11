@@ -1,5 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>ConnectU</title>
+<meta name="claude:search" content="ConnectU is a phone-first job search app for people returning home from prison. You search fair-chance jobs by ZIP code and distance, save jobs and track each application from To apply to Offer, with notes, interview times and follow-up reminders, and build a skills-first resume. It has a plain grayscale wireframe look with big buttons and bottom tabs.">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
 /* Layout: matches the lo-fi wireframe: grayscale, system font, one phone-width column, big plain controls, fixed bottom tabs. Single light look by design. */
@@ -81,6 +82,36 @@ details p{font-size:15px;margin-top:4px}
 .note{font-size:14px;color:var(--muted)}
 .msg{font-weight:700;color:var(--good)}
 .msg.err{color:var(--warn)}
+.stats button{min-height:68px;border:2px solid var(--line);border-radius:10px;background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:4px}
+.stats button b{font-size:24px;line-height:1.1}
+.stats button span{font-size:13px;font-weight:700;color:var(--muted)}
+.stats button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.stats button[aria-pressed=true] span{color:var(--accent-ink)}
+.next{background:var(--sunk);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.next ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.next li button.go{width:100%;text-align:left;min-height:56px;border:2px solid var(--line);border-radius:10px;background:var(--surface);padding:8px 12px;display:flex;flex-direction:column;gap:2px}
+.next li button.go b{font-size:16px}
+.next li button.go span{font-size:14px;color:var(--muted)}
+.tools{display:flex;gap:8px;align-items:center;margin:0 0 12px}
+.tools label{font-size:15px}
+.tools select{height:46px;font-size:16px;width:auto;flex:1}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.steps button{min-height:56px;border:2px solid var(--line);border-radius:10px;background:var(--surface);font-weight:700;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px}
+.steps button i{font-style:normal;font-size:12px;color:var(--muted)}
+.steps button.done{background:var(--accent-soft);border-color:var(--accent)}
+.steps button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.steps button[aria-pressed=true] i{color:var(--accent-ink)}
+.stamp{font-size:14px;color:var(--muted)}
+.nudge{border:2px solid var(--ink);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;font-size:15px}
+.nudge.win{border-color:var(--good);color:var(--good)}
+.tl{margin:6px 0 0;padding-left:20px;font-size:15px;display:flex;flex-direction:column;gap:4px}
+.tl span{color:var(--muted)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.acts a{font-weight:700;color:var(--ink)}
+.small{min-height:44px;border:2px solid var(--line);border-radius:10px;background:var(--surface);font-weight:700;font-size:14px;padding:0 12px}
+.closedlist .card{opacity:.8}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;z-index:9;max-width:calc(100% - 32px);font-size:15px}
+.toast button{min-height:44px;border:2px solid var(--bg);border-radius:10px;background:transparent;color:var(--bg);font-weight:700;padding:0 12px}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:2px solid var(--line);padding:8px max(12px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));z-index:5}
 nav.tabs .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 nav.tabs button{min-height:64px;border:2px solid var(--line);border-radius:12px;background:var(--surface);font-weight:700;font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
@@ -201,14 +232,40 @@ const ghSampleJobs=()=>Object.entries(GH_SAMPLE).flatMap(([t,b])=>b.jobs.map(j=>
 
 function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
 function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+/* ---------- Saved jobs model ----------
+   Each saved job: {st, savedAt, hist:[{st,at}], note, iv}. st is not | applied | interview | offer | closed.
+   Older saves stored only a status string; they are converted on load and keep the same keys. */
+const ST={not:"To apply",applied:"Applied",interview:"Interview",offer:"Offer",closed:"Closed"};
+const STEPS=["not","applied","interview","offer"];
+const HIST={saved:"Saved",not:"Moved back to To apply",applied:"Applied",interview:"Got an interview",offer:"Got an offer",closed:"Closed",followup:"Followed up",reopen:"Reopened"};
+const DAY=864e5;
+function normSaved(v,now){if(!v)return null;if(typeof v==="string")return {st:v,savedAt:now,hist:[{st:"saved",at:now}].concat(v==="not"?[]:[{st:v,at:now}]),note:"",iv:""};
+  return {st:v.st||"not",savedAt:v.savedAt||now,hist:Array.isArray(v.hist)?v.hist:[],note:v.note||"",iv:v.iv||""}}
+function loadSaved(){const raw=load("cu_saved",{}),out={},now=Date.now();for(const k in raw){const e=normSaved(raw[k],now);if(e)out[k]=e}return out}
+const dayStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
+const daysAgo=t=>Math.round((dayStart(Date.now())-dayStart(t))/DAY);
+const ago=t=>{const n=daysAgo(t);return n<=0?"today":n===1?"yesterday":n+" days ago"};
+const shortDate=t=>new Date(t).toLocaleDateString([],{month:"short",day:"numeric"});
+function whenIv(v){const t=new Date(v);if(isNaN(t))return "";const n=Math.round((dayStart(t)-dayStart(Date.now()))/DAY);
+  const day=n===0?"Today":n===1?"Tomorrow":n>1&&n<7?t.toLocaleDateString([],{weekday:"long"}):t.toLocaleDateString([],{weekday:"short",month:"short",day:"numeric"});
+  return day+" at "+t.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}
+const localIso=d=>{const z=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())+"T"+z(d.getHours())+":"+z(d.getMinutes())};
 const S={tab:"search",q:"",zip:"48197",radius:10,bus:false,policy:"all",step:1,pdfMsg:"",
-  saved:load("cu_saved",{}),resume:load("cu_resume",JSON.parse(JSON.stringify(EXAMPLE_RESUME)))};
+  saved:loadSaved(),sf:"all",ss:"stage",undo:null,listMsg:"",resume:load("cu_resume",JSON.parse(JSON.stringify(EXAMPLE_RESUME)))};
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const view=document.getElementById("view");
 function miles(a,b){const R=3958.8,r=x=>x*Math.PI/180;const dLat=r(b[0]-a[0]),dLon=r(b[1]-a[1]);const h=Math.sin(dLat/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 const initials=s=>s.replace(/^(The|St\.)\s+/,"").split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase();
+const stOf=id=>S.saved[id]?S.saved[id].st:null;
+function setSt(id,st){const now=Date.now();let e=S.saved[id];
+  if(!e){e=S.saved[id]={st,savedAt:now,hist:[{st:"saved",at:now}],note:"",iv:""};if(st!=="not")e.hist.push({st,at:now});return e}
+  if(e.st!==st){e.hist.push({st:e.st==="closed"&&st!=="closed"&&st===prevSt(e)?"reopen":st,at:now});e.st=st}return e}
+function prevSt(e){for(let i=e.hist.length-1;i>=0;i--){const s=e.hist[i].st;if(STEPS.includes(s)&&s!==e.st)return s}return "not"}
+const stSince=e=>{for(let i=e.hist.length-1;i>=0;i--){if(e.hist[i].st===e.st||(e.st!=="not"&&e.hist[i].st==="reopen"))return e.hist[i].at}return e.savedAt};
+function lastTouch(e){for(let i=e.hist.length-1;i>=0;i--){const s=e.hist[i].st;if(s==="applied"||s==="followup")return e.hist[i].at}return e.savedAt}
+const followDue=e=>e.st==="applied"&&daysAgo(lastTouch(e))>=7;
 function saveState(){store("cu_saved",S.saved);store("cu_resume",S.resume);store("cu_gh_saved",S.ghSaved)}
-S.ghSaved=load("cu_gh_saved",{});
+S.ghSaved=load("cu_gh_saved",{});S.savedExample=load("cu_saved_example",false);
 
 /* ---------- Greenhouse fetch ---------- */
 const GH={status:"idle",boards:load("cu_gh_boards",GH_DEFAULT_BOARDS),jobs:[],errors:[],live:false,at:null,showAll:false,anywhere:true,panel:false,ms:0};
@@ -287,7 +344,7 @@ function applyToJob(id){
   if(E.applicants.some(a=>a.jobId===id&&a.mine))return;
   E.applicants.unshift({id:"app-"+Date.now(),jobId:id,applied:nowISO(),stage:"new",interview:"",notes:"",resume:me,mine:true,
     log:[{at:nowISO(),t:"Applied with ConnectU resume"}]});
-  saveEmp();S.saved[id]="applied";saveState();
+  saveEmp();setSt(id,"applied");saveState();
 }
 const myApp=id=>E.applicants.find(a=>a.jobId===id&&a.mine);
 
@@ -314,7 +371,7 @@ function jobCard(j){
    <div class="policy"><b>${j.p==="none"?"?":"✓"} ${esc(pol.label)}</b><span>${esc(j.why||pol.why)}</span></div>
    <div class="badges">${j.bus===true?'<span class="badge bus">Near a bus line</span>':j.bus===false?'<span class="badge">No bus nearby</span>':j.remote?'':'<span class="badge">Bus info unknown</span>'}<span class="badge">${esc(j.type)}</span>${j.src==="gh"?`<span class="badge">${GH.live?"via Greenhouse":"Greenhouse sample"}</span>`:j.src==="emp"?`<span class="badge bus">Posted on ConnectU</span>`:""}</div>
    ${j.src==="emp"?(myApp(j.id)?`<p class="msg">✓ You applied ${esc(new Date(myApp(j.id).applied).toLocaleDateString())}. Status: ${esc(stageLabel(myApp(j.id).stage))}</p>`:`<button class="primary" data-apply="${esc(j.id)}">Apply with my ConnectU resume</button>`):""}
-   <div class="status two" role="group" aria-label="Mark ${esc(j.title)}">${[["applied","Applied"],["interview","Interviewing"]].map(([k,l])=>`<button data-mark="${esc(j.id)}:${k}" aria-pressed="${S.saved[j.id]===k}">${l}</button>`).join("")}</div>
+   <div class="status two" role="group" aria-label="Mark ${esc(j.title)}">${[["applied","Applied"],["interview","Interviewing"]].map(([k,l])=>`<button data-mark="${esc(j.id)}:${k}" aria-pressed="${stOf(j.id)===k}">${l}</button>`).join("")}</div>
    <details><summary>More about this job</summary><p>${esc(j.desc)}</p>${j.src==="emp"?`<p class="note">Posted ${esc(new Date(j.posted).toLocaleDateString())} by ${esc(j.co)}.</p>`:j.src
      ?`<p class="note">${j.updated?"Updated "+esc(new Date(j.updated).toLocaleDateString())+". ":""}${j.url?`<a href="${esc(j.url)}" target="_blank" rel="noopener">Apply on the company's site</a>`:"Sample posting, no apply link."}</p>`
      :`<p class="note">How to apply: apply in person or on the employer's website.</p>`}</details>
@@ -349,20 +406,95 @@ function renderSearch(){
 }
 
 /* ---------- Saved ---------- */
+function savedRows(){const home=ZIPS[S.zip]||ZIPS["48197"];
+  return Object.keys(S.saved).map(id=>{const j=findJob(id);if(!j)return null;const e=S.saved[id];
+    return {id,j,e,d:j.remote?0:j.ll?miles(home,j.ll):null}}).filter(Boolean)}
+function nextSteps(rows){const out=[],now=Date.now();
+  rows.forEach(({id,j,e})=>{
+    if(e.st==="interview"){const t=new Date(e.iv).getTime();
+      if(e.iv&&!isNaN(t)&&t>=now-DAY)out.push({p:0,k:t,id,b:"Interview at "+j.co,s:whenIv(e.iv)+" · "+j.title});
+      else if(!e.iv)out.push({p:2,k:0,id,b:"Add your interview time",s:j.title+" at "+j.co})}
+    if(followDue(e))out.push({p:1,k:lastTouch(e),id,b:"Follow up with "+j.co,s:"You applied "+ago(lastTouch(e))+" and haven't heard back."});
+    if(e.st==="not")out.push({p:3,k:-e.savedAt,id,b:"Apply to "+j.title,s:j.co+" · saved "+ago(e.savedAt)});
+    if(e.st==="offer")out.push({p:0,k:0,id,b:"You got an offer from "+j.co,s:"Ask about the start date and what to bring on day one."});
+  });
+  return out.sort((a,b)=>a.p-b.p||a.k-b.k).slice(0,3)}
+function stageLine(e){
+  if(e.st==="not")return "Saved "+ago(e.savedAt)+(daysAgo(e.savedAt)>1?" ("+shortDate(e.savedAt)+")":"");
+  const t=stSince(e),word={applied:"Applied",interview:"Interview since",offer:"Offer since",closed:"Closed"}[e.st];
+  return word+" "+shortDate(t)+" · "+ago(t)}
+function savedCard(r){const {id,j,e,d}=r,pol=POLICY[j.p],cur=STEPS.indexOf(e.st),sid=esc(id);
+  const where=j.remote?"Remote":d!=null?d.toFixed(1)+" mi":"Outside your area";
+  const mine=j.src==="emp"?myApp(id):null;
+  const apply=j.url?`<a href="${esc(j.url)}" target="_blank" rel="noopener">Apply on the company's site</a>`:j.src==="emp"?(mine?`<span class="note">Sent with your ConnectU resume</span>`:`<button class="small" data-apply="${sid}">Apply with my ConnectU resume</button>`):`<span class="note">Apply in person or on the employer's website.</span>`;
+  const closed=e.st==="closed";
+  return `<article class="card" id="sv-${sid}">
+   <div class="row"><div class="logo" aria-hidden="true">${esc(initials(j.co))}</div>
+    <div class="grow"><div class="title">${esc(j.title)}</div><div class="meta">${esc(j.co)} · ${esc(j.city)}${j.src==="gh"?"":", MI"} · ${where}</div><div class="meta">${esc(j.pay)} · ${esc(j.type)}</div></div>
+    <button class="x" data-unsave="${sid}" aria-label="Remove ${esc(j.title)} from saved">✕</button></div>
+   <div class="policy"><b>${j.p==="none"?"?":"✓"} ${esc(pol.label)}</b><span>${esc(j.why||pol.why)}</span></div>
+   ${mine?`<div class="nudge"><b>Employer update: ${esc(stageLabel(mine.stage))}</b><span>${esc(j.co)} sees your application on ConnectU and updates it here.</span></div>`:""}
+   ${closed?`<p class="stamp">${esc(stageLine(e))}</p>`:`<div class="steps" role="group" aria-label="Where are you with ${esc(j.title)}?">${STEPS.map((k,i)=>`<button data-status="${sid}:${k}" aria-pressed="${e.st===k}" class="${i<cur?"done":""}"><i>${i<cur?"✓":i+1}</i>${ST[k]}</button>`).join("")}</div>
+   <p class="stamp">${esc(stageLine(e))}</p>`}
+   ${followDue(e)?`<div class="nudge"><span>It's been ${daysAgo(lastTouch(e))} days since you ${lastTouch(e)===stSince(e)?"applied":"last followed up"}. A short call or visit shows you're still interested.</span><button class="small" data-followup="${sid}">I followed up today</button></div>`:""}
+   ${e.st==="offer"?`<div class="nudge win"><b>Congratulations on the offer.</b><span>Ask about the start date, your schedule and what to bring on day one.</span></div>`:""}
+   ${e.st==="interview"?`<div class="field"><label for="iv-${sid}">Interview date and time</label><input type="datetime-local" id="iv-${sid}" data-siv="${sid}" value="${esc(e.iv)}">${e.iv?`<span class="hint">${esc(whenIv(e.iv))}</span>`:""}</div>`:""}
+   <div class="field"><label for="nt-${sid}">My notes</label><textarea id="nt-${sid}" data-snote="${sid}" placeholder="Who to ask for, what to bring, questions to ask">${esc(e.note)}</textarea></div>
+   <details><summary>History (${e.hist.length})</summary><ol class="tl">${e.hist.slice().reverse().map(h=>`<li>${esc(HIST[h.st]||h.st)} <span>${esc(shortDate(h.at))}</span></li>`).join("")}</ol></details>
+   <div class="acts">${apply}${closed?`<button class="small" data-reopen="${sid}">Reopen</button>`:`<button class="small" data-status="${sid}:closed">No longer open</button>`}</div>
+  </article>`}
+function sortRows(rows){const by={
+   stage:(a,b)=>(b.e.st==="offer")-(a.e.st==="offer")||STEPS.indexOf(b.e.st)-STEPS.indexOf(a.e.st)||followDue(b.e)-followDue(a.e)||b.e.savedAt-a.e.savedAt,
+   recent:(a,b)=>b.e.savedAt-a.e.savedAt,
+   near:(a,b)=>(a.d==null?1e9:a.d)-(b.d==null?1e9:b.d)};
+  return rows.sort(by[S.ss]||by.stage)}
+function listText(rows){const lines=["My job search, "+new Date().toLocaleDateString([],{month:"long",day:"numeric",year:"numeric"}),""];
+  ["offer","interview","applied","not","closed"].forEach(k=>{const g=rows.filter(r=>r.e.st===k);if(!g.length)return;
+    lines.push(ST[k==="interview"?"interview":k].toUpperCase()+" ("+g.length+")");
+    g.forEach(({j,e})=>{lines.push("- "+j.title+", "+j.co+" ("+j.city+(j.src==="gh"?"":", MI")+"). "+POLICY[j.p].label+". "+stageLine(e)+"."+(e.st==="interview"&&e.iv?" Interview: "+whenIv(e.iv)+".":"")+(e.note.trim()?" Notes: "+e.note.trim():""))});
+    lines.push("")});
+  return lines.join("\n").trim()}
 function renderSaved(){
-  const ids=Object.keys(S.saved).filter(k=>S.saved[k]);
-  const home=ZIPS[S.zip]||ZIPS["48197"];
-  view.innerHTML=`<h1>Saved jobs</h1><p class="lede">Mark where you are with each job so you can keep track.</p>`+
-  (ids.length?`<div class="list">${ids.map(id=>{const j=findJob(id);if(!j)return"";const st=S.saved[id];
-   const where=j.remote?"Remote":j.ll?miles(home,j.ll).toFixed(1)+" mi":"Outside your area";
-   return `<article class="card"><div class="row"><div class="logo" aria-hidden="true">${esc(initials(j.co))}</div>
-    <div class="grow"><div class="title">${esc(j.title)}</div><div class="meta">${esc(j.co)} · ${esc(j.city)}${j.src==="gh"?"":", MI"} · ${where}</div></div>
-    <button class="x" data-unsave="${esc(j.id)}" aria-label="Remove ${esc(j.title)} from saved">✕</button></div>
-    <div class="policy"><b>${j.p==="none"?"?":"✓"} ${esc(POLICY[j.p].label)}</b>${j.url?`<span><a href="${esc(j.url)}" target="_blank" rel="noopener">Apply on the company's site</a></span>`:""}</div>
-    <div class="status" role="group" aria-label="Application status">${[["not","Not applied"],["applied","Applied"],["interview","Interviewing"]].map(([k,l])=>`<button data-status="${esc(j.id)}:${k}" aria-pressed="${st===k}">${l}</button>`).join("")}</div>
-   </article>`}).join("")}</div>`
-  :`<div class="empty"><p>No saved jobs yet. Tap <b>Save</b> on any job to keep it here.</p><button class="primary" data-tab="search">Find jobs</button></div>`);
+  const rows=savedRows(),open=rows.filter(r=>r.e.st!=="closed"),closed=rows.filter(r=>r.e.st==="closed");
+  const n=k=>open.filter(r=>k==="all"||r.e.st===k).length;
+  let html=`<h1>Saved jobs</h1><p class="lede">Track where you are with each job. Everything stays on this phone.</p>`;
+  if(S.savedExample)html+=`<p class="sample">These are example jobs to show how tracking works. <button class="ghost" style="min-height:40px;margin-left:6px" data-clearex="1">Clear examples</button></p>`;
+  if(!rows.length){view.innerHTML=html+`<div class="empty"><p>No saved jobs yet. Tap <b>Save</b> on any job to keep it here, then track it from To apply to Offer.</p><button class="primary" data-tab="search">Find jobs</button><button class="ghost" data-example="1">See an example</button></div>`;return}
+  const f=S.sf;
+  html+=`<div class="stats" role="group" aria-label="Show jobs by stage">${[["all","Saved"],["not","To apply"],["applied","Applied"],["interview","Interview"]].map(([k,l])=>`<button data-sf="${k}" aria-pressed="${f===k}"><b>${n(k)}</b><span>${l}</span></button>`).join("")}</div>`;
+  const steps=nextSteps(open);
+  if(steps.length&&f==="all")html+=`<section class="next" aria-labelledby="nxh"><h2 id="nxh" style="margin:0">Next steps</h2><ol>${steps.map(x=>`<li><button class="go" data-goto="${esc(x.id)}"><b>${esc(x.b)}</b><span>${esc(x.s)}</span></button></li>`).join("")}</ol></section>`;
+  const shown=sortRows(open.filter(r=>f==="all"||r.e.st===f||(f==="interview"&&r.e.st==="offer")));
+  html+=`<div class="tools"><label for="ss">Sort</label><select id="ss">${[["stage","Furthest along first"],["recent","Newest saved first"],["near","Closest first"]].map(([k,l])=>`<option value="${k}" ${S.ss===k?"selected":""}>${l}</option>`).join("")}</select></div>`;
+  html+=shown.length?`<div class="list">${shown.map(savedCard).join("")}</div>`:`<div class="empty"><p>No jobs at this stage yet.</p><button class="ghost" data-sf="all">Show all saved jobs</button></div>`;
+  if(closed.length)html+=`<details class="closedlist" style="margin-top:16px"><summary>No longer open (${closed.length})</summary><div class="list" style="margin-top:8px">${closed.map(savedCard).join("")}</div></details>`;
+  html+=`<section class="box" style="margin-top:20px" aria-labelledby="shh"><h2 id="shh" style="margin:0">Share with a caseworker</h2><p class="hint">Bring your list to a meeting, or send it to someone helping with your search.</p>
+   <div class="two"><button class="ghost" data-copylist="1">Copy my list</button><button class="ghost" data-listpdf="1">Download PDF</button></div>${S.listMsg?`<p class="msg ${S.listMsg.startsWith("✓")?"":"err"}">${esc(S.listMsg)}</p>`:""}</section>`;
+  view.innerHTML=html;
 }
+function seedExample(){const now=Date.now(),d=n=>now-n*DAY-3600e3;const iv=new Date();iv.setDate(iv.getDate()+2);iv.setHours(14,0,0,0);
+  S.saved={
+   "2":{st:"interview",savedAt:d(10),hist:[{st:"saved",at:d(10)},{st:"applied",at:d(9)},{st:"interview",at:d(2)}],note:"Ask for Maria, the kitchen manager. Bring my ServSafe card.",iv:localIso(iv)},
+   "1":{st:"applied",savedAt:d(12),hist:[{st:"saved",at:d(12)},{st:"applied",at:d(9)}],note:"Applied online.",iv:""},
+   "3":{st:"not",savedAt:d(1),hist:[{st:"saved",at:d(1)}],note:"",iv:""},
+   "4":{st:"not",savedAt:d(3),hist:[{st:"saved",at:d(3)}],note:"Federal job. Apply on the government jobs site.",iv:""},
+   "12":{st:"closed",savedAt:d(20),hist:[{st:"saved",at:d(20)},{st:"applied",at:d(18)},{st:"closed",at:d(6)}],note:"They filled the position.",iv:""}};
+  S.ghSaved={};S.savedExample=true;store("cu_saved_example",true)}
+function toast(msg,undo){clearTimeout(toast.t);let el=document.getElementById("toast");if(el)el.remove();
+  el=document.createElement("div");el.id="toast";el.className="toast";el.setAttribute("role","status");
+  el.innerHTML=`<span>${esc(msg)}</span>${undo?`<button data-undo="1">Undo</button>`:""}`;document.body.appendChild(el);
+  toast.t=setTimeout(()=>{el.remove();S.undo=null},6000)}
+async function savePdf(doc,name){const data=doc.output("arraybuffer");
+  try{const dl=await window.claude?.use?.("downloads");
+    if(!dl){doc.save(name);return "✓ PDF saved."}
+    await dl.save({filename:name,data});return "✓ PDF saved.";
+  }catch(e){return e&&e.code==="declined"?"Download canceled.":"Couldn't save the PDF here. Try again."}}
+async function listPDF(){
+  if(!window.jspdf){S.listMsg="The PDF tool didn't load. Check your connection and try again.";return render()}
+  const doc=new window.jspdf.jsPDF({unit:"pt",format:"letter"});const W=612,M=56;let y=64;
+  const line=(t,size,bold,gap)=>{doc.setFont("helvetica",bold?"bold":"normal");doc.setFontSize(size);doc.splitTextToSize(t,W-2*M).forEach(l=>{if(y>740){doc.addPage();y=64}doc.text(l,M,y);y+=size*1.35});y+=gap||0};
+  listText(savedRows()).split("\n").forEach((l,i)=>{if(i===0)line(l,18,true,6);else if(!l)y+=6;else if(/^[A-Z ]+ \(\d+\)$/.test(l))line(l,11,true,2);else line(l,11,false,2)});
+  S.listMsg=await savePdf(doc,"ConnectU job list.pdf");render()}
 
 /* ---------- Resume ---------- */
 const R=()=>S.resume;
@@ -439,11 +571,7 @@ async function makePDF(){
   if(r.skills.length){sec("SKILLS");r.skills.forEach(bullet)}
   sec("WORK EXPERIENCE");r.jobs.forEach(j=>{line(j.title||j.area.split(" / ")[0]+" Worker",12,true,0);line(employerLine(j)+(j.from||j.to?"  ·  "+j.from+(j.to?"–"+j.to:""):""),11,false,2);jobDuties(j).forEach(bullet);y+=6});
   if(r.certs.length){sec("TRAINING AND CERTIFICATES");r.certs.forEach(c=>bullet(c.name+(c.year?" ("+c.year+")":"")))}
-  const data=doc.output("arraybuffer");
-  try{const dl=await window.claude?.use?.("downloads");
-    if(!dl){doc.save("Resume - "+(r.name||"ConnectU")+".pdf");S.pdfMsg="✓ Resume PDF saved.";return render()}
-    await dl.save({filename:"Resume - "+(r.name||"ConnectU")+".pdf",data});S.pdfMsg="✓ Resume PDF saved.";
-  }catch(e){S.pdfMsg=e&&e.code==="declined"?"Download canceled.":"Couldn't save the PDF here. Try again."}
+  const m=await savePdf(doc,"Resume - "+(r.name||"ConnectU")+".pdf");S.pdfMsg=m==="✓ PDF saved."?"✓ Resume PDF saved.":m;
   render();
 }
 
@@ -549,20 +677,31 @@ document.addEventListener("click",e=>{
   if(d.togglejob){const j=E.jobs.find(x=>x.id===d.togglejob);if(j){j.open=!j.open;S.empMsg=j.open?"✓ Reopened. It's back in search.":"✓ Closed. It no longer shows in search.";saveEmp();render()}return}
   if(d.deljobpost){const i=E.jobs.findIndex(x=>x.id===d.deljobpost);if(i>-1){S.empMsg="✓ Deleted \""+E.jobs[i].title+"\".";E.jobs.splice(i,1);if(S.appFilter===d.deljobpost)S.appFilter="all";saveEmp();render()}return}
   if(d.resetemp){const f=seedEmployer();Object.keys(E).forEach(k=>delete E[k]);Object.assign(E,f);S.appFilter="all";S.stageFilter="all";S.empMsg="✓ Back to starting data.";saveEmp();render();return}
-  if(d.apply){applyToJob(d.apply);renderResults();renderTabs();return}
-  if(d.tab){S.tab=d.tab;S.pdfMsg="";render();window.scrollTo(0,0);return}
+  if(d.apply){applyToJob(d.apply);if(S.tab==="saved")render();else{renderResults();renderTabs()}return}
+  if(d.tab){S.tab=d.tab;S.pdfMsg="";S.listMsg="";render();window.scrollTo(0,0);return}
   if(d.quick){S.q=d.quick;const q=document.getElementById("q");if(q)q.value=d.quick;renderResults();return}
   if(d.radius){S.radius=+d.radius;document.querySelectorAll("[data-radius]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.radius===S.radius));renderResults();return}
   if(d.policy){S.policy=d.policy;document.querySelectorAll("[data-policy]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.policy===S.policy));renderResults();return}
   if(d.ghdel){GH.boards=GH.boards.filter(b=>b!==d.ghdel);store("cu_gh_boards",GH.boards);ghLoad(true);return}
   if(d.ghaddbtn){const v=(document.getElementById("ghadd").value||"").trim().toLowerCase().replace(/[^a-z0-9_-]/g,"");if(!v||GH.boards.includes(v))return;GH.boards.push(v);store("cu_gh_boards",GH.boards);ghLoad(true);return}
   if(d.ghrefresh){ghLoad(true);return}
-  if(d.save){const id=d.save;S.saved[id]=S.saved[id]?undefined:"not";if(!S.saved[id])delete S.saved[id];
-    const gj=GH.jobs.find(x=>x.id===id);if(gj&&S.saved[id])S.ghSaved[id]=gj;else delete S.ghSaved[id];saveState();t.setAttribute("aria-pressed",!!S.saved[id]);t.textContent=S.saved[id]?"Saved":"Save";renderTabs();return}
-  if(d.unsave){delete S.saved[d.unsave];delete S.ghSaved[d.unsave];saveState();render();return}
-  if(d.mark){const [id,st]=d.mark.split(":");S.saved[id]=S.saved[id]===st?"not":st;const gj=GH.jobs.find(x=>x.id===id);if(gj)S.ghSaved[id]=gj;saveState();
+  if(d.save){const id=d.save;if(S.saved[id]){delete S.saved[id];delete S.ghSaved[id]}else{setSt(id,"not");const gj=GH.jobs.find(x=>x.id===id);if(gj)S.ghSaved[id]=gj}
+    saveState();t.setAttribute("aria-pressed",!!S.saved[id]);t.textContent=S.saved[id]?"Saved":"Save";renderTabs();return}
+  if(d.unsave){const id=d.unsave,j=findJob(id);S.undo={id,e:S.saved[id],g:S.ghSaved[id]};delete S.saved[id];delete S.ghSaved[id];saveState();render();toast("Removed "+(j?j.title:"job"),true);return}
+  if(d.undo){if(S.undo){S.saved[S.undo.id]=S.undo.e;if(S.undo.g)S.ghSaved[S.undo.id]=S.undo.g;S.undo=null;saveState();render()}const el=document.getElementById("toast");if(el)el.remove();return}
+  if(d.mark){const [id,st]=d.mark.split(":");setSt(id,stOf(id)===st?"not":st);const gj=GH.jobs.find(x=>x.id===id);if(gj)S.ghSaved[id]=gj;saveState();
     if(S.tab==="search"){renderResults();renderTabs()}else render();return}
-  if(d.status){const [id,st]=d.status.split(":");S.saved[id]=st;saveState();render();return}
+  if(d.status){const i=d.status.lastIndexOf(":"),id=d.status.slice(0,i),st=d.status.slice(i+1);const was=stOf(id);setSt(id,st);saveState();render();
+    if(st!==was){const j=findJob(id);toast(st==="closed"?"Moved "+(j?j.title:"job")+" to No longer open":st==="offer"?"Congratulations on the offer!":"Marked "+ST[st])}
+    const c=document.getElementById("sv-"+id);if(c&&st!=="closed")c.scrollIntoView({block:"nearest"});return}
+  if(d.reopen){const id=d.reopen;setSt(id,prevSt(S.saved[id]));saveState();render();return}
+  if(d.followup){const e=S.saved[d.followup];if(e){e.hist.push({st:"followup",at:Date.now()});saveState();render();toast("Nice. We'll remind you again in a week.")}return}
+  if(d.sf){S.sf=d.sf;render();return}
+  if(d.goto){const id=d.goto,c=document.getElementById("sv-"+id);if(c){c.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});const f=c.querySelector("textarea");}return}
+  if(d.example){seedExample();saveState();render();return}
+  if(d.clearex){["1","2","3","4","12"].forEach(k=>delete S.saved[k]);S.savedExample=false;store("cu_saved_example",false);saveState();render();return}
+  if(d.copylist){const txt=listText(savedRows());(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>{S.listMsg="✓ Copied. Paste it into a text or email.";render()},()=>{S.listMsg="Couldn't copy here. Try Download PDF instead.";render()});return}
+  if(d.listpdf){listPDF();return}
   const r=S.resume;
   if(d.clear){S.resume={name:"",phone:"",email:"",city:"",jobs:[newJob()],skills:[],certs:[],example:false};saveState();S.step=1;render();return}
   if(d.step){S.step=+d.step;S.pdfMsg="";render();window.scrollTo(0,0);return}
@@ -577,6 +716,7 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("input",e=>{
   const t=e.target,d=t.dataset,r=S.resume;
+  if(d.snote!==undefined&&S.saved[d.snote]){S.saved[d.snote].note=t.value;saveState();return}
   if(t.id==="q"){S.q=t.value;renderResults();return}
   if(d.note){const a=E.applicants.find(x=>x.id===d.note);if(a){a.notes=t.value;saveEmp()}return}
   if(t.id==="e_co"){E.company=t.value.trim()||"My company";saveEmp();renderTabs();return}
@@ -586,6 +726,8 @@ document.addEventListener("input",e=>{
 });
 document.addEventListener("change",e=>{
   const t=e.target,d=t.dataset,r=S.resume;
+  if(d.siv!==undefined&&S.saved[d.siv]){S.saved[d.siv].iv=t.value;saveState();render();return}
+  if(t.id==="ss"){S.ss=t.value;render();return}
   if(t.id==="bus"){S.bus=t.checked;renderResults();return}
   if(t.id==="appjob"){S.appFilter=t.value;render();return}
   if(d.iv){const a=E.applicants.find(x=>x.id===d.iv);if(a){a.interview=t.value;if(t.value)logApp(a,"Interview set for "+new Date(t.value).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}));saveEmp();render()}return}
